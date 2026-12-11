@@ -3,24 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OdoTrace — odometer check for a South African car</title>
-<meta name="description" content="Type a South African registration or VIN. OdoTrace plots every odometer reading you can legitimately get and flags the moment the number goes backwards.">
+<title>CarTruth — vehicle evidence, deal desk and buy desk for South African cars</title>
+<meta name="description" content="CarTruth: OdoTrace plots every odometer reading you can legitimately get, the walkaround prices what a car needs, the deal desk works out what a customer pays and the buy desk works out what you can safely bid.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f5f3ee">
-<meta property="og:title" content="OdoTrace — one car, every reading, one verdict">
-<meta property="og:description" content="An odometer check for South African used cars. Every reading dated and sourced, plotted on one line, with the rollbacks named.">
+<meta property="og:title" content="CarTruth — know the car, structure the deal">
+<meta property="og:description" content="One vehicle record for South African car dealers: mileage evidence, a priced walkaround, a live deal desk and a maximum-bid calculator.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314161a'/%3E%3Cpath d='M6 21l6-7 5 4 8-9' stroke='%23fff' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='25' cy='9' r='3' fill='%23b32b1e'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="desks.css?v=1">
 </head>
 <body>
 
 <header class="site">
   <div class="wrap site-in">
-    <a class="logo" href="./" aria-label="OdoTrace home"><span class="dot" aria-hidden="true"></span>OdoTrace <span class="beta">beta</span></a>
+    <a class="logo" href="./" aria-label="CarTruth home"><span class="dot" aria-hidden="true"></span>CarTruth <span class="beta">beta</span></a>
     <div class="tabs" role="tablist" aria-label="Views">
-      <a href="#" data-view="odo" class="tab on" role="tab" aria-selected="true">Odometer</a>
+      <a href="#" data-view="odo" class="tab on" role="tab" aria-selected="true">OdoTrace</a>
       <a href="#" data-view="walk" class="tab" role="tab" aria-selected="false">Walkaround</a>
+      <a href="#" data-view="deal" class="tab" role="tab" aria-selected="false">Deal desk</a>
+      <a href="#" data-view="buy" class="tab" role="tab" aria-selected="false">Buy desk</a>
     </div>
     <nav class="nav" aria-label="Sections">
       <a href="#where" class="tab-aux">Where readings come from</a>
@@ -294,15 +297,73 @@
     </div>
   </section>
 </div><!-- /viewWalk -->
+
+<div id="viewDeal" hidden>
+  <section class="desk-top">
+    <div class="wrap desk-head">
+      <div>
+        <p class="eyebrow">Deal desk &middot; the sell side</p>
+        <h1>What the customer pays, worked out while you are still on the call.</h1>
+        <p class="lede">Type the numbers you already have. Every rand on the sheet carries where it came from and the date it stops being true, so nobody presents an expired valuation as a confirmed one.</p>
+      </div>
+      <div id="ddRec"></div>
+    </div>
+  </section>
+  <section class="report">
+    <div class="wrap desk-grid">
+      <div id="ddForm"></div>
+      <div id="ddOut"></div>
+    </div>
+  </section>
+  <div class="dd-bar" id="ddBar" hidden></div>
+</div><!-- /viewDeal -->
+
+<div id="viewBuy" hidden>
+  <section class="desk-top">
+    <div class="wrap desk-head">
+      <div>
+        <p class="eyebrow">Buy desk &middot; the buy side</p>
+        <h1>What can I safely pay for this car?</h1>
+        <p class="lede">Work backwards from what it will sell for. Every rand the bid moves is a line you can see, with the basis of the repair cost attached. A finding you tap in the walkaround moves the bid here.</p>
+      </div>
+      <div id="bdRec"></div>
+    </div>
+  </section>
+  <section class="report">
+    <div class="wrap desk-grid">
+      <div id="bdForm"></div>
+      <div id="bdOut"></div>
+    </div>
+  </section>
+  <div class="dd-bar" id="bdBar" hidden></div>
+</div><!-- /viewBuy -->
+
+<div class="sheet-wrap" id="sheetWrap" hidden>
+  <div class="sheet-tools">
+    <div class="sheet-tools-in">
+      <span class="sheet-name" id="sheetName">Deal summary</span>
+      <span class="sheet-sp"></span>
+      <button class="btn small" type="button" id="sheetPdf">Download PDF</button>
+      <button class="btn small ghost" type="button" id="sheetCopy">Copy as text</button>
+      <button class="btn small ghost" type="button" id="sheetWa">Send on WhatsApp</button>
+      <button class="btn small ghost" type="button" id="sheetPrint">Print</button>
+      <button class="btn small ghost" type="button" id="sheetClose">Close</button>
+    </div>
+  </div>
+  <div class="sheet-scroll">
+    <div class="sheet" id="sheet"></div>
+  </div>
+</div>
 </main>
 
 <footer class="site">
   <div class="wrap foot-in">
-    <p>OdoTrace is a NahaLabs prototype. Not affiliated with eNaTIS, any dealer group or any vehicle registry.</p>
-    <p>Readings live in this browser and in the link you share. Nothing is sent to a server.</p>
+    <p>CarTruth is a NahaLabs prototype. OdoTrace is its mileage and evidence module. Not affiliated with eNaTIS, any dealer group or any vehicle registry.</p>
+    <p>Readings, deals and bids live in this browser and in the link you share. Nothing is sent to a server, and nothing here is a bank offer or a valuation.</p>
   </div>
 </footer>
 
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
+<script src="desks.js?v=1"></script>
 </body>
 </html>

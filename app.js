@@ -754,15 +754,19 @@ function renderWalk(){
 }
 
 function setWalkView(which){
-  var walk = which==='walk';
-  $('#viewOdo').hidden = walk;
+  var walk = which==='walk', deal = which==='deal', buy = which==='buy';
+  $('#viewOdo').hidden = walk||deal||buy;
   $('#viewWalk').hidden = !walk;
+  var vd=$('#viewDeal'); if(vd) vd.hidden = !deal;
+  var vb=$('#viewBuy');  if(vb) vb.hidden = !buy;
   document.querySelectorAll('.tabs .tab').forEach(function(a){
     var on = a.getAttribute('data-view')===which;
     a.classList.toggle('on',on);
     a.setAttribute('aria-selected',on?'true':'false');
   });
-  if(walk) renderWalk(); else render();
+  if(walk) renderWalk();
+  else if(deal||buy){ if(window.CAR && CAR.show) CAR.show(which); }
+  else render();
   try{ history.replaceState(null,'',shareUrl()); }catch(e){}
   window.scrollTo({top:0,behavior:'auto'});
 }
