@@ -164,8 +164,17 @@ function b64decode(s){
   return new TextDecoder().decode(bytes);
 }
 function shareUrl(){
+  var w=[];
+  var map=state.walk||{};
+  Object.keys(map).forEach(function(k){
+    var e=map[k];
+    if(!e||!e.s) return;
+    w.push([k,e.s,Math.round(Number(e.c)||0),String(e.n||'').slice(0,80)]);
+  });
   var packed={ i:state.id, s:state.sample?1:0,
-    r:state.readings.map(function(r){ return [r.d,r.km,r.src,r.by,r.note,r.url]; }) };
+    r:state.readings.map(function(r){ return [r.d,r.km,r.src,r.by,r.note,r.url]; }),
+    p:Math.round(Number(state.asking)||0), m:Number(state.margin)||0, w:w,
+    v:(document.getElementById('viewWalk') && !document.getElementById('viewWalk').hidden)?'w':'' };
   return location.origin+location.pathname+'#r='+b64encode(JSON.stringify(packed));
 }
 function syncUrl(){
@@ -179,8 +188,11 @@ function readHash(){
   try{
     var p=JSON.parse(b64decode(m[1]));
     if(!p||!p.i) return false;
+    var walk={};
+    (p.w||[]).forEach(function(a){ if(a&&a[0]) walk[a[0]]={s:a[1],c:a[2],n:a[3]||''}; });
     state={ id:String(p.i), sample:!!p.s, readings:cleanReadings((p.r||[]).map(function(a){
-      return { d:a[0], km:a[1], src:a[2], by:a[3], note:a[4], url:a[5] }; })) };
+      return { d:a[0], km:a[1], src:a[2], by:a[3], note:a[4], url:a[5] }; })),
+      walk:walk, asking:Number(p.p)||0, margin:(p.m===undefined?8:Number(p.m)) };
     return true;
   }catch(e){ return false; }
 }
@@ -623,4 +635,224 @@ document.addEventListener('DOMContentLoaded',function(){
     renderAdLinks(); render(); save();
     window.scrollTo({top:$('#report').getBoundingClientRect().top+window.pageYOffset-70,behavior:'smooth'});
   });
+});
+
+/* ---------- walkaround ---------- */
+
+var WALK = [
+  { g:'Tyres', items:[
+    { id:'tyre-tread', label:'Tread under 3 mm', cost:2200, unit:'per tyre' },
+    { id:'tyre-mismatch', label:'Mismatched brands or sizes', cost:2200, unit:'per tyre' },
+    { id:'tyre-spare', label:'Spare missing, flat or wrong size', cost:1500, unit:'' }
+  ]},
+  { g:'Paint and panels', items:[
+    { id:'paint-respray', label:'Panel needs a respray', cost:3500, unit:'per panel' },
+    { id:'paint-dent', label:'Dent or ding', cost:1800, unit:'' },
+    { id:'paint-bumper', label:'Bumper scuff or crack', cost:2500, unit:'' },
+    { id:'paint-match', label:'Colour mismatch between panels', cost:3500, unit:'blend and match' },
+    { id:'paint-overspray', label:'Overspray or masking lines', cost:0, unit:'sign of a repair, ask what was done' }
+  ]},
+  { g:'PPF and wrap', items:[
+    { id:'ppf-fitted', label:'Paint protection film fitted', cost:0, unit:'an extra, no cost to you' },
+    { id:'wrap-fitted', label:'Vinyl wrap fitted', cost:0, unit:'get a removal quote before you bid' },
+    { id:'ppf-lifting', label:'PPF lifting or yellowed', cost:900, unit:'' }
+  ]},
+  { g:'Lights', items:[
+    { id:'light-lens', label:'Cracked or fogged lens', cost:2800, unit:'' },
+    { id:'light-dead', label:'Light not working', cost:650, unit:'' },
+    { id:'light-adaptive', label:'Adaptive or laser headlights', cost:0, unit:'an extra, no cost to you' }
+  ]},
+  { g:'Glass', items:[
+    { id:'glass-chip', label:'Chip in the windscreen', cost:1900, unit:'' },
+    { id:'glass-crack', label:'Windscreen cracked', cost:4500, unit:'' }
+  ]},
+  { g:'Interior', items:[
+    { id:'int-seat', label:'Seat wear or tear', cost:2200, unit:'' },
+    { id:'int-trim', label:'Trim or mats missing', cost:800, unit:'' },
+    { id:'int-smoke', label:'Smoke or odour', cost:900, unit:'' }
+  ]},
+  { g:'Warning lights', items:[
+    { id:'warn-engine', label:'Engine light on', cost:0, unit:'scan it first, do not guess a cost' },
+    { id:'warn-airbag', label:'Airbag light on', cost:0, unit:'scan it first, do not guess a cost' },
+    { id:'warn-other', label:'Any other warning light', cost:0, unit:'scan it first, do not guess a cost' }
+  ]},
+  { g:'Service book and keys', items:[
+    { id:'svc-none', label:'No service history', cost:0, unit:'affects value, not a repair' },
+    { id:'svc-key', label:'Only one key', cost:3800, unit:'' },
+    { id:'svc-due', label:'Service overdue', cost:4000, unit:'' }
+  ]}
+];
+var WALK_ITEMS={};
+WALK.forEach(function(g){ g.items.forEach(function(it){ WALK_ITEMS[it.id]=it; }); });
+
+function walkState(){ if(!state.walk) state.walk={}; return state.walk; }
+function rand(n){ return 'R '+Math.round(Number(n)||0).toLocaleString('en-ZA').replace(/,/g,' '); }
+
+function walkTotals(){
+  var recon=0, findings=0, checked=0, total=0;
+  WALK.forEach(function(g){ g.items.forEach(function(it){
+    total++;
+    var e=walkState()[it.id];
+    if(!e||!e.s) return;
+    checked++;
+    if(e.s==='find'){ findings++; recon+=Math.max(0,Number(e.c)||0); }
+  });});
+  var asking=Math.max(0,Number(state.asking)||0);
+  var pct=Math.max(0,Math.min(40,Number(state.margin)||0));
+  var margin=Math.round(asking*pct/100);
+  return { recon:recon, findings:findings, checked:checked, total:total,
+           asking:asking, pct:pct, margin:margin, offer:asking-recon-margin };
+}
+
+function renderWalk(){
+  var t=walkTotals();
+  $('#walkTitle').textContent = state.id ? state.id : 'No car loaded';
+  if(state.id){
+    var isVin=looksLikeVin(state.id.replace(/[^A-Z0-9]/g,''));
+    var p=isVin?null:decodePlate(state.id);
+    $('#walkSub').innerHTML = isVin
+      ? 'VIN loaded. Tap as you walk it, and the condition report saves against the same car as the odometer line.'
+      : (p&&p.province?p.province+' \u00b7 ':'')+'Tap as you walk it. Anything you do not tap stays not checked.';
+  }
+  $('#askPrice').value = t.asking?t.asking:'';
+  $('#marginPct').value = t.pct;
+  $('#reconTotal').textContent = rand(t.recon);
+  $('#marginAmt').textContent = rand(t.margin);
+  $('#offerAmt').textContent = rand(t.offer);
+  $('#offerAmt').style.color = t.offer<0 ? '#ffb4a8' : '#fff';
+  $('#walkCount').textContent = t.checked+' of '+t.total+' checked';
+  var un = t.total-t.checked;
+  $('#walkProgress').innerHTML =
+    '<b>'+t.findings+'</b> '+(t.findings===1?'finding':'findings')+' \u00b7 <b>'+un+'</b> not checked'+
+    (un? ' \u00b7 nothing is marked fine for you' : ' \u00b7 the whole car is walked');
+
+  var html='';
+  WALK.forEach(function(g){
+    var done=g.items.filter(function(it){ var e=walkState()[it.id]; return e&&e.s; }).length;
+    html+='<div class="wgroup"><div class="wg-head"><span>'+g.g+'</span><span class="wg-count">'+done+'/'+g.items.length+'</span></div>';
+    g.items.forEach(function(it){
+      var e=walkState()[it.id]||{};
+      var st=e.s||'';
+      html+='<div class="wrow'+(st==='find'?' is-find':'')+'" data-id="'+it.id+'">'+
+        '<div class="wlabel">'+it.label+(it.unit?'<span class="wdef">'+it.unit+(it.cost?' \u00b7 default '+rand(it.cost):'')+'</span>':'')+'</div>'+
+        '<div class="wctl">'+
+          '<button class="wbtn ok'+(st==='ok'?' on':'')+'" type="button" data-act="ok" aria-pressed="'+(st==='ok')+'">OK</button>'+
+          '<button class="wbtn find'+(st==='find'?' on':'')+'" type="button" data-act="find" aria-pressed="'+(st==='find')+'">Finding</button>'+
+        '</div>'+
+        '<div class="wdetail" '+(st==='find'?'':'hidden')+'>'+
+          '<div><label>Cost (R)</label><input type="number" inputmode="numeric" min="0" step="50" data-f="c" value="'+(e.c!==undefined?e.c:(it.cost||0))+'"></div>'+
+          '<div><label>Note</label><input type="text" maxlength="80" data-f="n" value="'+esc(e.n||'')+'" placeholder="what you saw"></div>'+
+        '</div>'+
+      '</div>';
+    });
+    html+='</div>';
+  });
+  $('#walkGroups').innerHTML=html;
+  $('#walkReg').value = state.id||'';
+  $('#shareUrl').value=shareUrl();
+  var sw=$('#shareUrlWalk'); if(sw) sw.value=shareUrl();
+}
+
+function setWalkView(which){
+  var walk = which==='walk';
+  $('#viewOdo').hidden = walk;
+  $('#viewWalk').hidden = !walk;
+  document.querySelectorAll('.tabs .tab').forEach(function(a){
+    var on = a.getAttribute('data-view')===which;
+    a.classList.toggle('on',on);
+    a.setAttribute('aria-selected',on?'true':'false');
+  });
+  if(walk) renderWalk(); else render();
+  try{ history.replaceState(null,'',shareUrl()); }catch(e){}
+  window.scrollTo({top:0,behavior:'auto'});
+}
+
+document.addEventListener('DOMContentLoaded',function(){
+  // tabs
+  document.querySelectorAll('.tabs .tab').forEach(function(a){
+    a.addEventListener('click',function(e){
+      e.preventDefault();
+      setWalkView(a.getAttribute('data-view'));
+    });
+  });
+
+  // load a car into the walkaround
+  $('#walkCarForm').addEventListener('submit',function(e){
+    e.preventDefault();
+    var v=$('#walkReg').value.trim();
+    if(!v){ $('#walkReg').focus(); return; }
+    state.id=v.toUpperCase().replace(/\s+/g,' ');
+    state.sample=false;
+    renderAdLinks(); save(); renderWalk();
+  });
+
+  // checklist
+  $('#walkGroups').addEventListener('click',function(e){
+    var b=e.target.closest('.wbtn'); if(!b) return;
+    var row=b.closest('.wrow'); var id=row.getAttribute('data-id');
+    var act=b.getAttribute('data-act');
+    var w=walkState(); var e2=w[id]||{};
+    if(e2.s===act){ delete w[id]; }              // tap again to clear: back to not checked
+    else {
+      e2.s=act;
+      if(act==='find' && (e2.c===undefined||e2.c===null)) e2.c=(WALK_ITEMS[id]&&WALK_ITEMS[id].cost)||0;
+      w[id]=e2;
+    }
+    save(); renderWalk();
+  });
+
+  $('#walkGroups').addEventListener('input',function(e){
+    var f=e.target.getAttribute('data-f'); if(!f) return;
+    var id=e.target.closest('.wrow').getAttribute('data-id');
+    var w=walkState(); w[id]=w[id]||{s:'find'};
+    if(f==='c') w[id].c=Math.max(0,Number(e.target.value)||0);
+    else w[id].n=e.target.value.slice(0,80);
+    save();
+    var t=walkTotals();
+    $('#reconTotal').textContent=rand(t.recon);
+    $('#marginAmt').textContent=rand(t.margin);
+    $('#offerAmt').textContent=rand(t.offer);
+    $('#offerAmt').style.color=t.offer<0?'#ffb4a8':'#fff';
+    $('#walkProgress').innerHTML='<b>'+t.findings+'</b> '+(t.findings===1?'finding':'findings')+
+      ' \u00b7 <b>'+(t.total-t.checked)+'</b> not checked';
+    $('#shareUrl').value=shareUrl();
+  });
+
+  $('#askPrice').addEventListener('input',function(){
+    state.asking=Math.max(0,Number(this.value)||0); save();
+    var t=walkTotals();
+    $('#marginAmt').textContent=rand(t.margin);
+    $('#offerAmt').textContent=rand(t.offer);
+    $('#offerAmt').style.color=t.offer<0?'#ffb4a8':'#fff';
+    $('#shareUrl').value=shareUrl();
+  });
+  $('#marginPct').addEventListener('input',function(){
+    state.margin=Math.max(0,Math.min(40,Number(this.value)||0)); save();
+    var t=walkTotals();
+    $('#marginAmt').textContent=rand(t.margin);
+    $('#offerAmt').textContent=rand(t.offer);
+    $('#shareUrl').value=shareUrl();
+  });
+
+  function copyLink(btn){
+    var url=shareUrl();
+    var done=function(){ var t=btn.textContent; btn.textContent='Copied'; setTimeout(function(){ btn.textContent=t; },2000); };
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(url).then(done,function(){ done(); }); }
+    else { done(); }
+  }
+  $('#copyWalk').addEventListener('click',function(){ copyLink(this); });
+
+  $('#walkClear').addEventListener('click',function(){
+    state.walk={}; save(); renderWalk();
+  });
+
+  // share / print buttons inside the walk view reuse the same ids? no: build fresh
+  if(state.margin===undefined) state.margin=8;
+  renderWalk();
+
+  // open straight into the walk view when the link says so
+  try{
+    var m=location.hash.match(/[#&]r=([A-Za-z0-9\-_]+)/);
+    if(m){ var pk=JSON.parse(b64decode(m[1])); if(pk && pk.v==='w') setWalkView('walk'); }
+  }catch(e){}
 });
