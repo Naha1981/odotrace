@@ -18,7 +18,7 @@
 <header class="site">
   <div class="wrap site-in">
     <a class="logo" href="./" aria-label="OdoTrace home"><span class="dot" aria-hidden="true"></span>OdoTrace <span class="beta">beta</span></a>
-    <div class="tabs" role="tablist" aria-label="Views" hidden>
+    <div class="tabs" role="tablist" aria-label="Views">
       <a href="#" data-view="odo" class="tab on" role="tab" aria-selected="true">Odometer</a>
       <a href="#" data-view="walk" class="tab" role="tab" aria-selected="false">Walkaround</a>
     </div>
@@ -242,7 +242,7 @@
       <div>
         <p class="eyebrow">Walkaround</p>
         <h1 id="walkTitle">No car loaded</h1>
-        <p class="lede">Tap as you walk it. Every finding carries a cost you can change, and the offer moves with it. Anything you do not tap stays <b>not checked</b>.</p>
+        <p class="lede" id="walkSub">Tap as you walk it. Every finding carries a cost you can change, and the offer moves with it. Anything you do not tap stays <b>not checked</b>.</p>
       </div>
       <form class="check" id="walkCarForm" novalidate>
         <label class="fl" for="walkReg">Registration or VIN</label>
@@ -285,6 +285,10 @@
         <div class="toolbar">
           <p class="who" style="margin:0">Unchecked items stay unchecked. Nothing is marked fine for you.</p>
           <button class="btn small ghost" type="button" id="walkClear">Clear the walk</button>
+        </div>
+        <div class="share" style="margin-top:14px">
+          <input class="flex1" id="shareUrlWalk" type="text" readonly aria-label="Report link">
+          <button class="btn small" type="button" id="copyWalk">Copy link</button>
         </div>
       </div>
     </div>
