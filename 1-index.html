@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OdoTrace — odometer check for a South African car</title>
+<meta name="description" content="Type a South African registration or VIN. OdoTrace plots every odometer reading you can legitimately get and flags the moment the number goes backwards.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f5f3ee">
+<meta property="og:title" content="OdoTrace — one car, every reading, one verdict">
+<meta property="og:description" content="An odometer check for South African used cars. Every reading dated and sourced, plotted on one line, with the rollbacks named.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314161a'/%3E%3Cpath d='M6 21l6-7 5 4 8-9' stroke='%23fff' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='25' cy='9' r='3' fill='%23b32b1e'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap site-in">
+    <a class="logo" href="./" aria-label="OdoTrace home"><span class="dot" aria-hidden="true"></span>OdoTrace <span class="beta">beta</span></a>
+    <div class="tabs" role="tablist" aria-label="Views" hidden>
+      <a href="#" data-view="odo" class="tab on" role="tab" aria-selected="true">Odometer</a>
+      <a href="#" data-view="walk" class="tab" role="tab" aria-selected="false">Walkaround</a>
+    </div>
+    <nav class="nav" aria-label="Sections">
+      <a href="#where" class="tab-aux">Where readings come from</a>
+      <a href="#limits" class="tab-aux">What it cannot see</a>
+      <a href="#method" class="tab-aux">How the verdict works</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<div id="viewOdo">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="eyebrow">Free odometer check · South Africa</p>
+        <h1>The number on the dash is a claim. This is the line behind it.</h1>
+        <p class="lede">Type a registration or VIN. OdoTrace plots every odometer reading you can legitimately get on one line, and names the exact moment the number goes backwards.</p>
+        <p class="hero-note">There is no free public odometer database in South Africa. This tool does not pretend there is. It collects the readings that do exist, shows where each one came from, and says plainly when the record is too thin to judge.</p>
+      </div>
+      <div>
+        <ul class="what">
+          <li><b>The line</b>Every dated reading, plotted in order.</li>
+          <li><b>The flag</b>The exact pair where the number drops.</li>
+          <li><b>The link</b>One report you can send to the seller or the bank.</li>
+        </ul>
+        <form class="check" id="checkForm" novalidate>
+          <label class="fl" for="reg">Registration or VIN</label>
+          <div class="inrow">
+            <input id="reg" name="reg" type="text" inputmode="text" autocomplete="off" autocapitalize="characters"
+                   spellcheck="false" placeholder="ABC 123 GP" aria-describedby="reghint">
+            <button class="btn" type="submit" id="checkBtn">Check this car</button>
+          </div>
+          <p class="hint" id="reghint">A 17-character VIN tells us more: where it was built, by whom, and the model year. A registration gets us the province and the search links.</p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section class="report" id="report" hidden>
+    <div class="wrap">
+      <div class="banner" id="sampleBanner">Sample vehicle. The readings below are made up to show how the check reads. Nothing here is a real car.</div>
+      <div class="report-grid">
+
+        <div>
+          <div class="panel pad" style="margin-bottom:20px">
+            <div style="display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap">
+              <div>
+                <p class="sec-label" style="margin-bottom:8px">Vehicle</p>
+                <h2 id="vehTitle" style="font-size:22px;letter-spacing:-.02em">—</h2>
+                <p id="vehMeta" class="who" style="margin-top:5px">—</p>
+              </div>
+              <div id="vehBadge"></div>
+            </div>
+            <div id="vinBlock" hidden style="margin-top:16px;padding-top:16px;border-top:1px solid var(--rule)">
+              <p class="sec-label" style="margin-bottom:8px">VIN decoded from the number itself</p>
+              <div id="vinRows" class="who" style="display:grid;gap:4px;font-size:13.5px"></div>
+            </div>
+          </div>
+
+          <div class="panel pad">
+            <p class="sec-label" style="margin-bottom:14px">Verdict</p>
+            <div class="verdict" id="verdictBox">
+              <span class="pill" id="verdictPill">No readings</span>
+              <h2 id="verdictTitle">Nothing to judge yet</h2>
+              <p id="verdictWhy"></p>
+            </div>
+            <dl class="cov" id="coverage"></dl>
+            <ul class="flags" id="flags"></ul>
+            <div class="chart-wrap" id="chartWrap"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel pad">
+            <div class="read-head">
+              <p class="sec-label">Readings</p>
+              <p class="who" id="readCount">0 readings</p>
+            </div>
+            <div id="readsHost"></div>
+
+            <form class="addform" id="addForm" novalidate>
+              <p class="sec-label" style="margin-bottom:12px">Add a reading</p>
+              <div class="fgrid">
+                <div class="fld">
+                  <label for="rDate">Date of the reading</label>
+                  <input id="rDate" type="date" required>
+                </div>
+                <div class="fld">
+                  <label for="rKm">Odometer (km)</label>
+                  <input id="rKm" type="number" inputmode="numeric" min="0" max="2000000" step="1" placeholder="e.g. 148 500" required>
+                </div>
+                <div class="fld">
+                  <label for="rSrc">Where it comes from</label>
+                  <select id="rSrc"></select>
+                </div>
+                <div class="fld">
+                  <label for="rBy">Who recorded it</label>
+                  <select id="rBy">
+                    <option value="seller">Seller</option>
+                    <option value="buyer">Me, when I looked at the car</option>
+                    <option value="dealer">Dealer</option>
+                    <option value="workshop">Workshop</option>
+                    <option value="manufacturer">Manufacturer</option>
+                    <option value="document">A document</option>
+                    <option value="listing">The advert</option>
+                  </select>
+                </div>
+                <div class="fld full">
+                  <label for="rUrl">Link to the evidence (optional)</label>
+                  <input id="rUrl" type="text" inputmode="url" placeholder="https://… advert, photo or invoice">
+                </div>
+                <div class="fld full">
+                  <label for="rNote">Note (optional)</label>
+                  <input id="rNote" type="text" maxlength="140" placeholder="e.g. stamped page 4 of the service book">
+                </div>
+              </div>
+              <div class="form-foot">
+                <button class="btn" type="submit">Add reading</button>
+                <span class="err" id="addErr" role="status" aria-live="polite"></span>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel pad" style="margin-top:20px">
+            <p class="sec-label" style="margin-bottom:10px">Share this report</p>
+            <p class="who" style="margin-bottom:4px">The whole report travels inside the link. Send it to the seller, your bank, or your mechanic. No account needed to open it.</p>
+            <div class="share">
+              <input class="flex1" id="shareUrl" type="text" readonly aria-label="Report link">
+              <button class="btn small" type="button" id="copyBtn">Copy link</button>
+            </div>
+            <div class="toolbar">
+              <button class="btn small ghost" type="button" id="printBtn">Print / save PDF</button>
+              <button class="btn small ghost" type="button" id="resetBtn">Start a new check</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="where">
+    <div class="wrap">
+      <h2>Where a real reading comes from</h2>
+      <p class="sub">Five places, all of them free. Each one gives a date and a number. That pair is what makes a line.</p>
+      <div class="cols three">
+        <div class="item">
+          <h3>1. The advert</h3>
+          <p>The mileage in the listing, with the date the listing was posted. If the car has been advertised more than once, each advert is a separate reading, and a drop between them is the thing you are looking for.</p>
+          <div class="links" id="adLinks"></div>
+        </div>
+        <div class="item">
+          <h3>2. The service book</h3>
+          <p>Every stamp carries the date and the odometer. Photograph the pages, especially the last two, and check that the numbers only go up.</p>
+          <p class="src">Ask the seller for the book before you drive out.</p>
+        </div>
+        <div class="item">
+          <h3>3. The manufacturer</h3>
+          <p>A dealer keeps the service history against the VIN. AutoTrader's own buying guide says a manufacturer can give the electronic service record to a new owner free of charge. Call the service desk with the VIN.</p>
+          <div class="links"><a href="https://www.autotrader.co.za/cars/news-and-advice/buying-a-car/how-can-i-check-my-car-service-history-for-free/10336" target="_blank" rel="noopener noreferrer">AutoTrader guide</a></div>
+        </div>
+        <div class="item">
+          <h3>4. The roadworthy certificate</h3>
+          <p>A roadworthy test records the odometer. The certificate from the last change of ownership is often still in the car's file, and it is dated.</p>
+        </div>
+        <div class="item">
+          <h3>5. Auction and condition reports</h3>
+          <p>Bank repossession and fleet auctions publish condition reports that carry the mileage on the day. Useful when a car moved through the trade.</p>
+        </div>
+        <div class="item">
+          <h3>Not a source: the licence disc</h3>
+          <p>The registration certificate proves who owns the car and when it was registered. It carries no odometer reading, so it cannot sit on this line.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="limits">
+    <div class="wrap">
+      <h2>What this check cannot see</h2>
+      <p class="sub">Read this before you trust any verdict, including a green one.</p>
+      <ul class="cannot">
+        <li><b>eNaTIS</b>South Africa's national vehicle register holds the car, the owner and the licensing history. It does not publish odometer readings, and no free public interface to it exists. A provincial registering authority will only confirm details you already supply, and charges for it: the Western Cape charges R22 per record.</li>
+        <li><b>Dealer and workshop systems</b>Service records sit inside each manufacturer's and dealer group's own system. They are released to the owner or a buyer who asks, not to a public database.</li>
+        <li><b>Insurer and bank records</b>Finance and insurance files carry mileage at claim, write-off and settlement. Those are closed to the public, and to this tool.</li>
+      </ul>
+      <p class="sub" style="margin-top:22px;max-width:70ch">What is left is the honest position: a gap between two readings is not proof of anything. A reading that is lower than an earlier one is. That is why the verdict is built on the readings you can produce, and why it says how thin the record is instead of calling a car clean.</p>
+    </div>
+  </section>
+
+  <section class="section" id="method">
+    <div class="wrap">
+      <h2>How the verdict is decided</h2>
+      <div class="cols">
+        <div class="item">
+          <h3>Red: the number goes backwards</h3>
+          <p>Two readings on the line, the later one lower than the earlier one. The card names both: the date, the number and where each came from. Nothing else is needed to call that.</p>
+        </div>
+        <div class="item">
+          <h3>Amber: the record is too thin</h3>
+          <p>One reading, a gap longer than 18 months, or an average that does not fit a car of that age. It is not an accusation. It is the list of what to go and ask for.</p>
+        </div>
+        <div class="item">
+          <h3>Green: no rollback in what we have</h3>
+          <p>At least two dated readings spread over a year or more, and every later reading higher than the one before. It says exactly that, and nothing more.</p>
+        </div>
+        <div class="item">
+          <h3>Never</h3>
+          <p>No estimate is invented to fill a gap. No reading is accepted without a date and a source. No car is called clean, because the readings we cannot see are the ones that would prove it.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div><!-- /viewOdo -->
+
+<div id="viewWalk" hidden>
+  <section class="walk-top">
+    <div class="wrap walk-head">
+      <div>
+        <p class="eyebrow">Walkaround</p>
+        <h1 id="walkTitle">No car loaded</h1>
+        <p class="lede">Tap as you walk it. Every finding carries a cost you can change, and the offer moves with it. Anything you do not tap stays <b>not checked</b>.</p>
+      </div>
+      <form class="check" id="walkCarForm" novalidate>
+        <label class="fl" for="walkReg">Registration or VIN</label>
+        <div class="inrow">
+          <input id="walkReg" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC 123 GP">
+          <button class="btn" type="submit">Load car</button>
+        </div>
+        <p class="hint">Loads the same car as the odometer check, so both reports travel as one file.</p>
+      </form>
+    </div>
+  </section>
+
+  <section class="report">
+    <div class="wrap walk-grid">
+      <div class="panel pad pricecard">
+        <p class="sec-label" style="margin-bottom:14px">The number</p>
+        <div class="prow">
+          <label for="askPrice">Asking or agreed price</label>
+          <div class="pin"><span>R</span><input id="askPrice" type="number" inputmode="numeric" min="0" step="500" placeholder="0"></div>
+        </div>
+        <div class="prow">
+          <label for="marginPct">Your target margin</label>
+          <div class="pin"><input id="marginPct" type="number" inputmode="decimal" min="0" max="40" step="0.5" value="8"><span>%</span></div>
+        </div>
+        <div class="pcalc">
+          <div><span>Cost to put right</span><b id="reconTotal">R 0</b></div>
+          <div><span>Your margin</span><b id="marginAmt">R 0</b></div>
+        </div>
+        <div class="poffer"><span>What you can pay</span><b id="offerAmt">R 0</b></div>
+        <p class="hint">Every amount here is a starting assumption you can change. None of it is a market value, and nothing on this page is a quote.</p>
+        <div class="walk-progress" id="walkProgress"></div>
+      </div>
+
+      <div class="panel pad">
+        <div class="read-head">
+          <p class="sec-label">The walk</p>
+          <p class="who" id="walkCount">0 of 0 checked</p>
+        </div>
+        <div id="walkGroups"></div>
+        <div class="toolbar">
+          <p class="who" style="margin:0">Unchecked items stay unchecked. Nothing is marked fine for you.</p>
+          <button class="btn small ghost" type="button" id="walkClear">Clear the walk</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div><!-- /viewWalk -->
+</main>
+
+<footer class="site">
+  <div class="wrap foot-in">
+    <p>OdoTrace is a NahaLabs prototype. Not affiliated with eNaTIS, any dealer group or any vehicle registry.</p>
+    <p>Readings live in this browser and in the link you share. Nothing is sent to a server.</p>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
