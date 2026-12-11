@@ -616,6 +616,7 @@ function refresh(){
     '</div>'+
   '</div>';
 
+  var otherBar = document.getElementById('bdBar'); if(otherBar) otherBar.hidden = true;
   var b = document.getElementById('ddBar');
   if(b){
     b.hidden = false;
@@ -1247,6 +1248,7 @@ function refresh(){
   '</div>';
   bindFeed();
 
+  var otherBar = document.getElementById('ddBar'); if(otherBar) otherBar.hidden = true;
   var b = document.getElementById('bdBar');
   if(b){
     b.hidden = false;
