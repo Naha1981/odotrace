@@ -909,8 +909,8 @@ var KEY = 'bd.v1';
 function fig(v){ return {v:(v===undefined?'':v), src:'', conf:'', val:''}; }
 
 var DEF = {
-  veh:'', vin:'', reg:'', km:'', seller:'', listing:'', asking:'', authorised:'', extraLabel:'',
-  f:{ retail:fig(), target:fig(), transport:fig(), other:fig(), reserve:fig(), extraRecon:fig() },
+  veh:'', vin:'', reg:'', km:'', seller:'', listing:'', asking:'', authorised:'', extraLabel:'', mode:'remote',
+  f:{ retail:fig(), target:fig(), transport:fig(), other:fig(), reserve:fig(), extraRecon:fig(), uncertainty:fig() },
   basis:{}, risks:{}
 };
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
@@ -919,7 +919,7 @@ function load(){
   var s = C.store.get(KEY, null), d = clone(DEF);
   if(s && s.f){
     Object.keys(d.f).forEach(function(k){ if(s.f[k]) d.f[k] = {v:s.f[k].v,src:s.f[k].src||'',conf:s.f[k].conf||'',val:s.f[k].val||''}; });
-    ['veh','vin','reg','km','seller','listing','asking','authorised','extraLabel'].forEach(function(k){
+    ['veh','vin','reg','km','seller','listing','asking','authorised','extraLabel','mode'].forEach(function(k){
       if(typeof s[k]==='string') d[k]=s[k]; else if(typeof s[k]==='number') d[k]=String(s[k]);
     });
     if(s.basis) d.basis = s.basis;
@@ -965,6 +965,7 @@ var GROUPS = [
     {id:'transport', k:'money', l:'Transport and collection', meta:true, ph:'0'},
     {id:'other', k:'money', l:'Other acquisition costs', meta:true, ph:'0', sub:'auction fee, licence, valet, advertising'},
     {id:'reserve', k:'money', l:'Risk reserve', ph:'0', sub:'for what you cannot see yet'},
+    {id:'uncertainty', k:'money', l:'Uncertainty allowance', ph:'0', sub:'a photo cannot establish mechanical condition, so this widens the remote bid' },
     {id:'extraLabel', k:'text', l:'Name the extra recon line', ph:'e.g. cambelt and water pump'},
     {id:'extraRecon', k:'money', l:'Extra recon not in the walkaround', meta:true, ph:'0'}
   ]}
@@ -996,10 +997,22 @@ function rowHTML(r){
     inputFor(r)+'</div>'+(r.meta?metaRow(r.id):'')+'</div>';
 }
 
+function modeBar(){
+  var remote = bd.mode!=='arrival';
+  return '<div class="panel pad grp"><div class="grp-h"><p class="sec-label">How the car got here</p></div>'+
+    '<div class="modes">'+
+      '<button type="button" class="modebtn'+(remote?' on':'')+'" data-mode="remote">Remote intake<span>The seller\'s photo set, licence disc and spec</span></button>'+
+      '<button type="button" class="modebtn'+(!remote?' on':'')+'" data-mode="arrival">On arrival<span>The walkaround, checking the flags the photos raised</span></button>'+
+    '</div>'+
+    '<p class="grp-note" style="margin:12px 0 0">'+(remote
+      ? 'A photo set cannot establish mechanical condition. This bid is conditional, and the uncertainty allowance below is the money set aside for what the photos cannot show. It shrinks as the car is walked.'
+      : 'The walk is what turns the conditional bid into a real one. Tap what you find in the Walkaround tab; every finding lands in the ledger and moves the bid.')+'</p>'+
+  '</div>';
+}
 function buildForm(){
   var host = document.getElementById('bdForm');
   if(!host) return;
-  var html='';
+  var html=modeBar();
   GROUPS.forEach(function(g){
     html += '<div class="panel pad grp"><div class="grp-h"><p class="sec-label">'+C.esc(g.h)+'</p></div>'+
       (g.note?'<p class="grp-note">'+C.esc(g.note)+'</p>':'')+
@@ -1029,6 +1042,9 @@ function buildForm(){
   }
   document.getElementById('bdExample').addEventListener('click', loadExample);
   document.getElementById('bdClear').addEventListener('click', clearSheet);
+  host.querySelectorAll('.modebtn').forEach(function(b){
+    b.addEventListener('click', function(){ bd.mode = b.getAttribute('data-mode'); save(); buildForm(); refresh(); });
+  });
 }
 
 function onInput(e){
@@ -1069,11 +1085,24 @@ function reconTotal(){
   return t;
 }
 
+function walkProgress(){
+  var list = (typeof window.WALK!=='undefined' && window.WALK) ? window.WALK : [];
+  var w = C.appWalk(), total=0, checked=0;
+  list.forEach(function(g){ g.items.forEach(function(it){ total++; var e=w[it.id]; if(e && e.s) checked++; }); });
+  return {total:total, checked:checked};
+}
 function calc(){
   var retail = C.n0(bd.f.retail.v), target = C.n0(bd.f.target.v);
   var transport = C.n0(bd.f.transport.v), other = C.n0(bd.f.other.v), reserve = C.n0(bd.f.reserve.v);
   var recon = reconTotal();
-  var maxBid = retail - target - recon - transport - other - reserve;
+  var wp = walkProgress();
+  var unc = C.n0(bd.f.uncertainty.v);
+  var share = wp.total ? (wp.total - wp.checked)/wp.total : 1;
+  var uncApplied = Math.round(unc * share);
+  var maxBid = retail - target - recon - transport - other - reserve - uncApplied;
+  var remoteBid = retail - target - recon - transport - other - reserve - unc;
+  var finalBid = retail - target - recon - transport - other - reserve;
+  var stage = wp.checked===0 ? 'remote' : (wp.checked>=wp.total ? 'final' : 'partial');
   var asking = C.n0(bd.asking);
   var authorised = C.n0(bd.authorised);
   var grossAtAsk = asking>0 ? retail - asking - recon - transport - other : 0;
@@ -1097,7 +1126,8 @@ function calc(){
   }
   return {retail:retail, target:target, recon:recon, transport:transport, other:other, reserve:reserve,
     maxBid:maxBid, asking:asking, authorised:authorised, grossAtAsk:grossAtAsk, over:over,
-    dec:dec, critical:critical, serious:serious,
+    dec:dec, critical:critical, serious:serious, unc:unc, uncApplied:uncApplied, share:share,
+    remoteBid:remoteBid, finalBid:finalBid, stage:stage, wp:wp, moved:finalBid-remoteBid,
     targetPct: retail>0 ? target/retail*100 : 0};
 }
 
@@ -1116,6 +1146,8 @@ function ledger(){
   line('Less transport and collection', '-'+C.money(c.transport), C.metaLine(bd.f.transport)||'no source given', 'neg');
   line('Less other acquisition costs', '-'+C.money(c.other), C.metaLine(bd.f.other)||'no source given', 'neg');
   line('Less risk reserve', '-'+C.money(c.reserve), 'for what you cannot see yet', 'neg');
+  if(c.unc) line('Less uncertainty allowance', '-'+C.money(c.uncApplied),
+    Math.round(c.share*100)+'% of the car is still unchecked'+(c.uncApplied!==c.unc?' (full '+C.money(c.unc)+' at the remote stage)':''), 'neg');
   rows.push('<div class="lerow sum"><span class="lbl">Maximum acquisition bid</span><span class="amt">'+C.money(c.maxBid)+'</span></div>');
   return '<div class="led">'+rows.join('')+'</div>';
 }
@@ -1189,6 +1221,12 @@ function refresh(){
   out.innerHTML = '<div class="desk-out">'+
     '<div class="panel pad">'+banner+
       '<div class="dec '+c.dec.k+'"><div class="dl">Decision</div><div class="dv">'+c.dec.label+'</div><div class="dx">'+C.esc(c.dec.why)+'</div></div>'+
+      '<div class="stages">'+
+        '<div class="stg'+(c.stage==='remote'?' on':'')+'"><div class="sl">1 \u00b7 Remote estimate</div><div class="sv">'+(started?C.money(c.remoteBid):'\u2014')+'</div><div class="sx">conditional, photos only</div></div>'+
+        '<div class="stg'+(c.stage==='partial'?' on':'')+'"><div class="sl">2 \u00b7 Verified on arrival</div><div class="sv">'+(started?C.money(c.maxBid):'\u2014')+'</div><div class="sx">'+c.wp.checked+' of '+c.wp.total+' items walked</div></div>'+
+        '<div class="stg'+(c.stage==='final'?' on':'')+'"><div class="sl">3 \u00b7 Final offer</div><div class="sv">'+(started?C.money(c.finalBid):'\u2014')+'</div><div class="sx">everything checked</div></div>'+
+      '</div>'+
+      (started&&c.moved?'<p class="hint" style="margin-top:8px">The trip changed the bid by '+C.money(c.moved)+', from the remote '+C.money(c.remoteBid)+' to the final '+C.money(c.finalBid)+'.</p>':'')+
       '<div class="two" style="margin-top:12px">'+
         '<div class="numbox"><div class="nl">Maximum acquisition bid</div>'+
           '<div class="nv'+(c.maxBid<0?' neg':'')+'">'+(started?C.money(c.maxBid):'\u2014')+'</div>'+
@@ -1252,7 +1290,13 @@ function bidText(){
   L.push('Less transport: -'+C.money(c.transport));
   L.push('Less other acquisition costs: -'+C.money(c.other));
   L.push('Less risk reserve: -'+C.money(c.reserve));
+  if(c.unc) L.push('Less uncertainty allowance: -'+C.money(c.uncApplied)+' ('+Math.round(c.share*100)+'% of the car unchecked)');
   L.push('MAXIMUM BID: '+C.money(c.maxBid));
+  L.push('');
+  L.push('STAGES');
+  L.push('1 Remote estimate (photos only): '+C.money(c.remoteBid));
+  L.push('2 Verified on arrival ('+c.wp.checked+' of '+c.wp.total+' walked): '+C.money(c.maxBid));
+  L.push('3 Final offer (all checked): '+C.money(c.finalBid));
   L.push('');
   L.push('Seller asking: '+(c.asking?C.money(c.asking):'-'));
   L.push('Decision: '+c.dec.label+' - '+c.dec.why);
@@ -1326,12 +1370,19 @@ function openSheet(){
         {l:'Less transport', v:'-'+C.money(c.transport)},
         {l:'Less other acquisition costs', v:'-'+C.money(c.other)},
         {l:'Less risk reserve', v:'-'+C.money(c.reserve)},
+        {l:'Less uncertainty allowance', v:'-'+C.money(c.uncApplied), m:Math.round(c.share*100)+'% of the car unchecked'},
         {l:'Maximum acquisition bid', v:C.money(c.maxBid), st:true}
       ]},
       {h:'Recon, line by line', rows: fs.length ? fs.map(function(f){
           return {l:f.label, v:'-'+C.money(f.cost), m:basisLabel(f.basis)+(f.note?' - '+f.note:'')};
         }).concat(C.n0(bd.f.extraRecon.v)?[{l:(bd.extraLabel||'Extra recon'), v:'-'+C.money(bd.f.extraRecon.v)}]:[])
         : [{l:'No walkaround findings', v:'-'}]},
+      {h:'Three stages of one record', rows:[
+        {l:'1 Remote estimate, photos only', v:C.money(c.remoteBid)},
+        {l:'2 Verified on arrival, '+c.wp.checked+' of '+c.wp.total+' walked', v:C.money(c.maxBid)},
+        {l:'3 Final offer, everything checked', v:C.money(c.finalBid)},
+        {l:'What the trip changed', v:C.money(c.moved), st:true}
+      ]},
       {h:'The decision', rows:[
         {l:'Seller asking', v:c.asking?C.money(c.asking):'-'},
         {l:'Gross if you paid the ask', v:c.asking?C.money(c.grossAtAsk):'-'},
@@ -1349,13 +1400,14 @@ function openSheet(){
 /* ---- example and clear ---- */
 function loadExample(){
   bd.veh = 'Mercedes-Benz GLC 250'; bd.reg = 'GP 385 000'; bd.vin=''; bd.km='112000';
-  bd.seller = 'Dealer on the live'; bd.listing=''; bd.asking='385000'; bd.authorised=''; bd.extraLabel='';
+  bd.seller = 'Dealer on the live'; bd.listing=''; bd.asking='385000'; bd.authorised=''; bd.extraLabel=''; bd.mode='remote';
   bd.f = {
     retail:{v:450000, src:'AutoTrader and Cars.co.za adverts', conf:C.TODAY, val:''},
     target:{v:40000, src:'', conf:'', val:''},
     transport:{v:3000, src:'Transporter quote', conf:C.TODAY, val:''},
     other:{v:2000, src:'Auction fee and valet', conf:C.TODAY, val:''},
     reserve:{v:5000, src:'', conf:'', val:''},
+    uncertainty:{v:12000, src:'', conf:'', val:''},
     extraRecon:{v:'', src:'', conf:'', val:''}
   };
   bd.basis = {}; bd.risks = {};

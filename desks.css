@@ -211,3 +211,20 @@
   .site,main>div:not(.sheet-wrap){display:none!important}
   .sheet-sec,.sh-sec{break-inside:avoid}
 }
+
+/* intake mode and the three stages of one record */
+.modes{display:grid;gap:8px;grid-template-columns:1fr 1fr}
+.modebtn{text-align:left;border:1px solid var(--rule2);background:#fff;border-radius:10px;padding:11px 12px;
+  font:600 13.5px/1.3 var(--sans);color:var(--ink);cursor:pointer;min-height:0}
+.modebtn span{display:block;font:400 11.5px/1.4 var(--mono);color:var(--muted);margin-top:4px;letter-spacing:0;text-transform:none}
+.modebtn:hover{background:#f7f5f0}
+.modebtn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.modebtn.on span{color:rgba(255,255,255,.74)}
+@media(max-width:559px){.modes{grid-template-columns:1fr}}
+.stages{display:grid;gap:8px;grid-template-columns:1fr;margin-top:14px}
+@media(min-width:680px){.stages{grid-template-columns:1fr 1fr 1fr}}
+.stg{border:1px solid var(--rule);border-radius:10px;padding:10px 12px;background:#fbf9f4}
+.stg.on{border-color:var(--ink);background:#fff;box-shadow:inset 0 0 0 1px var(--ink)}
+.stg .sl{font:600 9px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.stg .sv{font:680 17px/1.1 var(--sans);letter-spacing:-.02em;margin-top:6px;white-space:nowrap}
+.stg .sx{font-size:11px;color:var(--muted);margin-top:4px}
