@@ -187,7 +187,7 @@
 .sh-row.st{font-weight:680;color:var(--ink);border-top:1px solid var(--ink);margin-top:4px;padding-top:8px}
 .sh-row.st .sv{font-size:16px}
 .sh-big{display:grid;gap:10px;grid-template-columns:1fr 1fr;margin-top:14px}
-.sh-big div{background:#f7f5f0;border:1px solid var(--rule);border-radius:6px;padding:11px 12px}
+.sh-big>div{background:#f7f5f0;border:1px solid var(--rule);border-radius:6px;padding:11px 12px}
 .sh-big .bl{font:600 9px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .sh-big .bv{font:680 20px/1 var(--sans);letter-spacing:-.02em;margin-top:6px}
 .sh-note{margin-top:16px;font-size:11px;line-height:1.6;color:var(--muted);border-top:1px solid var(--rule);padding-top:12px}
